@@ -1,69 +1,287 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+
+type SpeechRecognitionConstructor = new () => SpeechRecognition;
+
+interface SpeechRecognition extends EventTarget {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  start(): void;
+  stop(): void;
+  onstart: (() => void) | null;
+  onend: (() => void) | null;
+  onerror: ((event: SpeechRecognitionErrorEvent) => void) | null;
+  onresult: ((event: SpeechRecognitionEvent) => void) | null;
+}
+
+interface SpeechRecognitionEvent extends Event {
+  resultIndex: number;
+  results: SpeechRecognitionResultList;
+}
+
+interface SpeechRecognitionErrorEvent extends Event {
+  error: string;
+}
+
+interface SpeechRecognitionResultList {
+  [index: number]: SpeechRecognitionResult;
+  length: number;
+}
+
+interface SpeechRecognitionResult {
+  [index: number]: {
+    transcript: string;
+  };
+  isFinal: boolean;
+}
+
+declare global {
+  interface Window {
+    SpeechRecognition?: SpeechRecognitionConstructor;
+    webkitSpeechRecognition?: SpeechRecognitionConstructor;
+  }
+}
 
 export default function Home() {
+  const [message, setMessage] = useState("");
+  const [answer, setAnswer] = useState(
+    "Здравствуйте! Задайте мне вопрос."
+  );
+  const [loading, setLoading] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  async function sendMessage(text?: string) {
+    const userMessage = (text ?? message).trim();
+
+    if (!userMessage || loading) return;
+
+    setMessage("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: userMessage,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Ошибка сервера");
+      }
+
+      setAnswer(data.answer);
+    } catch (error) {
+      console.error(error);
+
+      setAnswer(
+        "Произошла ошибка. Проверьте подключение к GigaChat."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function speakAnswer() {
+    if (!("speechSynthesis" in window)) {
+      alert("Ваш браузер не поддерживает озвучку.");
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+
+    const speech = new SpeechSynthesisUtterance(answer);
+
+    speech.lang = "ru-RU";
+    speech.rate = 0.9;
+    speech.pitch = 0.9;
+    speech.volume = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+
+    const russianMaleVoice = voices.find(
+      (voice) =>
+        voice.lang.toLowerCase().startsWith("ru") &&
+        /male|муж/i.test(voice.name)
+    );
+
+    const russianVoice = voices.find((voice) =>
+      voice.lang.toLowerCase().startsWith("ru")
+    );
+
+    if (russianMaleVoice) {
+      speech.voice = russianMaleVoice;
+    } else if (russianVoice) {
+      speech.voice = russianVoice;
+    }
+
+    window.speechSynthesis.speak(speech);
+  }
+
+  function handleKeyDown(
+    event: React.KeyboardEvent<HTMLInputElement>
+  ) {
+    if (event.key === "Enter") {
+      sendMessage();
+    }
+  }
+
+  function startVoiceInput() {
+    if (loading || listening) return;
+
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert(
+        "Ваш браузер не поддерживает распознавание речи. Попробуйте Chrome."
+      );
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = "ru-RU";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+
+    recognition.onstart = () => {
+      setListening(true);
+    };
+
+    recognition.onresult = (event) => {
+      let transcript = "";
+
+      for (
+        let i = event.resultIndex;
+        i < event.results.length;
+        i++
+      ) {
+        transcript += event.results[i][0].transcript;
+      }
+
+      transcript = transcript.trim();
+
+      if (!transcript) return;
+
+      setMessage(transcript);
+
+      const lastResult =
+        event.results[event.results.length - 1];
+
+      if (lastResult.isFinal) {
+        sendMessage(transcript);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      console.error(
+        "Speech recognition error:",
+        event.error
+      );
+
+      setListening(false);
+
+      if (event.error === "not-allowed") {
+        alert(
+          "Необходимо разрешить доступ к микрофону."
+        );
+      }
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+    };
+
+    recognition.start();
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <main className="min-h-screen bg-slate-950 text-white">
+      <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-10">
+
+        {/* Header */}
+
+        {/* Scientist */}
+        <section className="flex flex-1 flex-col items-center justify-center">
+          <div className="mb-8 h-72 w-72 overflow-hidden rounded-full border-4 border-slate-700 bg-slate-800">
+            <img
+              src="/tesla.png"
+              alt="Никола Тесла"
+              className="h-full w-full object-cover"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+
+          <h2 className="text-2xl font-semibold">
+            Никола Тесла
+          </h2>
+
+          <p className="mt-2 text-slate-400">
+            Физик, изобретатель и инженер
+          </p>
+        </section>
+
+        {/* Chat */}
+        <section className="mt-8">
+          <div className="mb-4 rounded-2xl bg-slate-900 p-5">
+            <p className="text-sm text-slate-400">
+              Тесла
+            </p>
+
+            <p className="mt-2 text-lg leading-relaxed">
+              {loading ? "Тесла думает..." : answer}
+            </p>
+          </div>
+
+          <button
+            onClick={speakAnswer}
+            disabled={loading || !answer}
+            className="mb-4 w-full rounded-xl border border-slate-700 py-3 text-slate-300 transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            🔊 Послушать Теслу
+          </button>
+
+          <div className="flex gap-3">
+            <input
+              type="text"
+              value={message}
+              onChange={(event) =>
+                setMessage(event.target.value)
+              }
+              onKeyDown={handleKeyDown}
+              placeholder="Напишите свой вопрос..."
+              disabled={loading}
+              className="flex-1 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 outline-none placeholder:text-slate-500 focus:border-blue-500 disabled:opacity-50"
+            />
+
+            <button
+              onClick={() => sendMessage()}
+              disabled={loading || !message.trim()}
+              className="rounded-xl bg-blue-600 px-6 py-3 font-medium transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? "..." : "Отправить"}
+            </button>
+          </div>
+
+          <button
+            onClick={startVoiceInput}
+            disabled={loading || listening}
+            className="mt-3 w-full rounded-xl border border-slate-700 py-3 text-slate-300 transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {listening
+              ? "🎤 Слушаю..."
+              : "🎤 Задать вопрос голосом"}
+          </button>
+        </section>
+      </div>
+    </main>
   );
 }
