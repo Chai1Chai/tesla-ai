@@ -45,11 +45,11 @@ declare global {
   }
 }
 
+const INITIAL_ANSWER = "Здравствуйте! Задайте мне вопрос.";
+
 export default function Home() {
   const [message, setMessage] = useState("");
-  const [answer, setAnswer] = useState(
-    "Здравствуйте! Задайте мне вопрос."
-  );
+  const [answer, setAnswer] = useState(INITIAL_ANSWER);
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -59,6 +59,13 @@ export default function Home() {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+  }
+
+  // Функция очистки ответа и возврата в исходное состояние
+  function clearAnswer() {
+    stopSpeaking();
+    setMessage("");
+    setAnswer(INITIAL_ANSWER);
   }
 
   async function sendMessage(text?: string) {
@@ -221,16 +228,18 @@ export default function Home() {
     recognition.start();
   }
 
+  const isDefaultAnswer = answer === INITIAL_ANSWER;
+
   return (
     <main className="min-h-screen bg-slate-950 text-white">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-4 md:flex-row md:items-center">
 
-
+        {/* Левая колонка: Крупная анимация Теслы */}
         <section className="flex items-center justify-center md:w-6/12">
           <TeslaAvatar isSpeaking={isSpeaking} />
         </section>
 
-
+        {/* Правая колонка: Имя, описание и чат */}
         <section className="flex flex-1 flex-col justify-center md:w-6/12">
           <div className="mb-6">
             <h1 className="text-3xl font-bold tracking-tight">
@@ -242,9 +251,21 @@ export default function Home() {
           </div>
 
           <div className="mb-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-lg">
-            <p className="text-sm text-slate-400">
-              Тесла
-            </p>
+            {/* Шапка карточки ответа с кнопкой очистки */}
+            <div className="flex items-center justify-between">
+              <p className="text-sm text-slate-400">
+                Тесла
+              </p>
+
+              {!loading && !isDefaultAnswer && (
+                <button
+                  onClick={clearAnswer}
+                  className="rounded-lg border border-slate-700/80 px-2.5 py-1 text-xs text-slate-400 transition hover:border-slate-600 hover:bg-slate-800 hover:text-white"
+                >
+                  ✕ Очистить
+                </button>
+              )}
+            </div>
 
             <p className="mt-2 max-h-[40vh] overflow-y-auto text-lg leading-relaxed">
               {loading ? "Тесла думает..." : answer}
