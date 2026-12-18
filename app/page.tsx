@@ -225,12 +225,12 @@ export default function Home() {
     <main className="min-h-screen bg-slate-950 text-white">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-4 md:flex-row md:items-center">
 
-        {/* Левая колонка: Крупная анимация Теслы */}
+
         <section className="flex items-center justify-center md:w-6/12">
           <TeslaAvatar isSpeaking={isSpeaking} />
         </section>
 
-        {/* Правая колонка: Имя, описание и чат */}
+
         <section className="flex flex-1 flex-col justify-center md:w-6/12">
           <div className="mb-6">
             <h1 className="text-3xl font-bold tracking-tight">
@@ -251,7 +251,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Блок кнопок управления озвучкой */}
           <div className="mb-4 flex gap-3">
             <button
               onClick={speakAnswer}

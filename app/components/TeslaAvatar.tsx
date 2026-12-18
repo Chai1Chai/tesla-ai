@@ -18,12 +18,12 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
     if (isSpeaking) {
       setPhase("speaking");
     } else if (phase === "speaking") {
-      // Сразу после окончания речи запускаем анимацию ожидания
+
       setPhase("idle");
     }
   }, [isSpeaking, phase]);
 
-  // Таймер на 1 минуту (60 000 мс) для повторения анимации ожидания
+  
   useEffect(() => {
     if (phase !== "standing") return;
 
@@ -41,7 +41,7 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
       ? "/speaking.mp4"
       : "/idle.mp4";
 
-  // Отрисовка видео на прозрачный canvas с удалением белого фона и обрезкой вотермарки
+  
     useEffect(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
