@@ -7,17 +7,35 @@ interface TeslaAvatarProps {
 }
 
 export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
-  const [phase, setPhase] = useState<"intro" | "idle" | "speaking">("intro");
+  // Добавляем состояние "standing" (спокойно стоит на месте между анимациями)
+  const [phase, setPhase] = useState<"intro" | "standing" | "idle" | "speaking">("intro");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Переключаем состояние между ожиданием и разговором (после завершения intro)
+  // Реагируем на начало и окончание речи
   useEffect(() => {
     if (phase === "intro") return;
-    setPhase(isSpeaking ? "speaking" : "idle");
+
+    if (isSpeaking) {
+      setPhase("speaking");
+    } else if (phase === "speaking") {
+      // Когда закончил говорить — встает в обычную позу и запускает отсчет 2 минут
+      setPhase("standing");
+    }
   }, [isSpeaking, phase]);
 
-  // Выбираем нужный файл в зависимости от текущей фазы
+  // Таймер на 2 минуты (120 000 мс) для редкого проигрывания idle-анимации
+  useEffect(() => {
+    if (phase !== "standing") return;
+
+    const timer = setTimeout(() => {
+      setPhase("idle");
+    }, 10000); // 2 минуты = 120 000 миллисекунд
+
+    return () => clearTimeout(timer);
+  }, [phase]);
+
+  // В режиме "standing" берем файл idle.mp4, но ставим его на паузу на самом первом кадре
   const videoSrc =
     phase === "intro"
       ? "/intro.mp4"
@@ -38,7 +56,6 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
 
     const renderFrame = () => {
       if (video.readyState >= 2 && video.videoWidth > 0) {
-        // Обрезаем по 3% с краев (включая углы с вотермарками)
         const cropX = video.videoWidth * 0.03;
         const cropY = video.videoHeight * 0.03;
         const cropW = video.videoWidth * 0.94;
@@ -64,20 +81,15 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
         const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = frame.data;
 
-        // Делаем чисто-белые пиксели прозрачными с мягким сглаживанием краев
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
-
-          // Считаем яркость пикселя
           const brightness = (r + g + b) / 3;
 
           if (brightness > 242) {
-            // Полностью прозрачный фон
             data[i + 3] = 0;
           } else if (brightness > 220) {
-            // Плавный переход на границе силуэта (убирает белую кайму)
             const alpha = ((242 - brightness) / 22) * 255;
             data[i + 3] = Math.min(data[i + 3], alpha);
           }
@@ -94,38 +106,41 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
     return () => cancelAnimationFrame(animationFrameId);
   }, []);
 
-  // Запускаем воспроизведение при смене ролика
+  // Управление воспроизведением и паузой при смене фазы
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    video.load();
-    video.play().catch(() => {
-      // Браузер может блокировать автозапуск со звуком, но у нас video muted — запустится сразу
-    });
-  }, [videoSrc]);
+
+    if (phase === "standing") {
+      // Перематываем на начало и ставим на паузу — Тесла просто стоит в базовой позе
+      video.pause();
+      video.currentTime = 0;
+    } else {
+      video.load();
+      video.play().catch(() => {});
+    }
+  }, [phase, videoSrc]);
 
   return (
     <div className="relative flex h-[420px] w-72 items-center justify-center">
-      {/* Скрытое исходное видео */}
       <video
         ref={videoRef}
         src={videoSrc}
         muted
         playsInline
-        loop={phase !== "intro"}
+        // Зацикливаем только во время разговора; intro и idle играют 1 раз
+        loop={phase === "speaking"}
         onEnded={() => {
-          if (phase === "intro") {
-            setPhase(isSpeaking ? "speaking" : "idle");
+          if (phase === "intro" || phase === "idle") {
+            setPhase(isSpeaking ? "speaking" : "standing");
           }
         }}
         onError={() => {
-          // Если intro.mp4 еще не добавлен, сразу переходим в idle
-          if (phase === "intro") setPhase("idle");
+          if (phase === "intro") setPhase("standing");
         }}
         className="hidden"
       />
 
-      {/* Прозрачный холст с вырезанным Теслой */}
       <canvas
         ref={canvasRef}
         className="h-full w-full object-contain drop-shadow-[0_10px_25px_rgba(59,130,246,0.15)]"

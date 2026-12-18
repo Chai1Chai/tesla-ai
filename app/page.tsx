@@ -54,10 +54,21 @@ export default function Home() {
   const [listening, setListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
+  // Новая функция для моментальной остановки речи и анимации
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setIsSpeaking(false);
+  }
+
   async function sendMessage(text?: string) {
     const userMessage = (text ?? message).trim();
 
     if (!userMessage || loading) return;
+
+    // Останавливаем текущую озвучку, если пользователь задает новый вопрос
+    stopSpeaking();
 
     setMessage("");
     setLoading(true);
@@ -124,7 +135,6 @@ export default function Home() {
       speech.voice = russianVoice;
     }
 
-    // Привязываем анимацию разговора к началу и концу речи
     speech.onstart = () => setIsSpeaking(true);
     speech.onend = () => setIsSpeaking(false);
     speech.onerror = () => setIsSpeaking(false);
@@ -142,6 +152,8 @@ export default function Home() {
 
   function startVoiceInput() {
     if (loading || listening) return;
+
+    stopSpeaking();
 
     const SpeechRecognition =
       window.SpeechRecognition ||
@@ -242,13 +254,25 @@ export default function Home() {
             </p>
           </div>
 
-          <button
-            onClick={speakAnswer}
-            disabled={loading || !answer}
-            className="mb-4 w-full rounded-xl border border-slate-700 py-3 text-slate-300 transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isSpeaking ? "🗣️ Тесла говорит..." : "🔊 Послушать Теслу"}
-          </button>
+          {/* Блок кнопок управления озвучкой */}
+          <div className="mb-4 flex gap-3">
+            <button
+              onClick={speakAnswer}
+              disabled={loading || !answer || isSpeaking}
+              className="flex-1 rounded-xl border border-slate-700 py-3 text-slate-300 transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isSpeaking ? "🗣️ Тесла говорит..." : "🔊 Послушать Теслу"}
+            </button>
+
+            {isSpeaking && (
+              <button
+                onClick={stopSpeaking}
+                className="rounded-xl border border-red-800/70 bg-red-950/50 px-6 py-3 font-medium text-red-300 transition hover:bg-red-900/60"
+              >
+                ⏹️ Остановить
+              </button>
+            )}
+          </div>
 
           <div className="flex gap-3">
             <input
