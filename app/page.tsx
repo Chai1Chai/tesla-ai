@@ -54,7 +54,6 @@ export default function Home() {
   const [listening, setListening] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // Новая функция для моментальной остановки речи и анимации
   function stopSpeaking() {
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -67,7 +66,6 @@ export default function Home() {
 
     if (!userMessage || loading) return;
 
-    // Останавливаем текущую озвучку, если пользователь задает новый вопрос
     stopSpeaking();
 
     setMessage("");
@@ -225,31 +223,30 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-slate-950 text-white">
-      <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-10">
+      <div className="mx-auto flex min-h-screen max-w-6xl flex-col gap-6 px-6 py-4 md:flex-row md:items-center">
 
-        {/* Scientist */}
-        <section className="flex flex-1 flex-col items-center justify-center">
-          <div className="mb-4">
-            <TeslaAvatar isSpeaking={isSpeaking} />
-          </div>
-
-          <h2 className="text-2xl font-semibold">
-            Никола Тесла
-          </h2>
-
-          <p className="mt-2 text-slate-400">
-            Физик, изобретатель и инженер
-          </p>
+        {/* Левая колонка: Крупная анимация Теслы */}
+        <section className="flex items-center justify-center md:w-6/12">
+          <TeslaAvatar isSpeaking={isSpeaking} />
         </section>
 
-        {/* Chat */}
-        <section className="mt-8">
-          <div className="mb-4 rounded-2xl bg-slate-900 p-5">
+        {/* Правая колонка: Имя, описание и чат */}
+        <section className="flex flex-1 flex-col justify-center md:w-6/12">
+          <div className="mb-6">
+            <h1 className="text-3xl font-bold tracking-tight">
+              Никола Тесла
+            </h1>
+            <p className="mt-1 text-base text-slate-400">
+              Физик, изобретатель и инженер
+            </p>
+          </div>
+
+          <div className="mb-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-lg">
             <p className="text-sm text-slate-400">
               Тесла
             </p>
 
-            <p className="mt-2 text-lg leading-relaxed">
+            <p className="mt-2 max-h-[40vh] overflow-y-auto text-lg leading-relaxed">
               {loading ? "Тесла думает..." : answer}
             </p>
           </div>
@@ -306,6 +303,7 @@ export default function Home() {
               : "🎤 Задать вопрос голосом"}
           </button>
         </section>
+
       </div>
     </main>
   );

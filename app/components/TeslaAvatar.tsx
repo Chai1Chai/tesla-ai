@@ -7,7 +7,6 @@ interface TeslaAvatarProps {
 }
 
 export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
-  // Добавляем состояние "standing" (спокойно стоит на месте между анимациями)
   const [phase, setPhase] = useState<"intro" | "standing" | "idle" | "speaking">("intro");
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -19,23 +18,22 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
     if (isSpeaking) {
       setPhase("speaking");
     } else if (phase === "speaking") {
-      // Когда закончил говорить — встает в обычную позу и запускает отсчет 2 минут
-      setPhase("standing");
+      // Сразу после окончания речи запускаем анимацию ожидания
+      setPhase("idle");
     }
   }, [isSpeaking, phase]);
 
-  // Таймер на 2 минуты (120 000 мс) для редкого проигрывания idle-анимации
+  // Таймер на 1 минуту (60 000 мс) для повторения анимации ожидания
   useEffect(() => {
     if (phase !== "standing") return;
 
     const timer = setTimeout(() => {
       setPhase("idle");
-    }, 10000); // 2 минуты = 120 000 миллисекунд
+    }, 60000); // 1 минута = 60 000 миллисекунд
 
     return () => clearTimeout(timer);
   }, [phase]);
 
-  // В режиме "standing" берем файл idle.mp4, но ставим его на паузу на самом первом кадре
   const videoSrc =
     phase === "intro"
       ? "/intro.mp4"
@@ -44,7 +42,7 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
       : "/idle.mp4";
 
   // Отрисовка видео на прозрачный canvas с удалением белого фона и обрезкой вотермарки
-  useEffect(() => {
+    useEffect(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
     if (!video || !canvas) return;
@@ -56,27 +54,13 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
 
     const renderFrame = () => {
       if (video.readyState >= 2 && video.videoWidth > 0) {
-        const cropX = video.videoWidth * 0.03;
-        const cropY = video.videoHeight * 0.03;
-        const cropW = video.videoWidth * 0.94;
-        const cropH = video.videoHeight * 0.94;
-
-        if (canvas.width !== Math.floor(cropW) || canvas.height !== Math.floor(cropH)) {
-          canvas.width = Math.floor(cropW);
-          canvas.height = Math.floor(cropH);
+        // Берём полный размер видео без обрезки краёв
+        if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
         }
 
-        ctx.drawImage(
-          video,
-          cropX,
-          cropY,
-          cropW,
-          cropH,
-          0,
-          0,
-          canvas.width,
-          canvas.height
-        );
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
         const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const data = frame.data;
@@ -112,7 +96,7 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
     if (!video) return;
 
     if (phase === "standing") {
-      // Перематываем на начало и ставим на паузу — Тесла просто стоит в базовой позе
+      // Перематываем на первый кадр и ждём 1 минуту до следующего idle
       video.pause();
       video.currentTime = 0;
     } else {
@@ -122,28 +106,29 @@ export default function TeslaAvatar({ isSpeaking }: TeslaAvatarProps) {
   }, [phase, videoSrc]);
 
   return (
-    <div className="relative flex h-[420px] w-72 items-center justify-center">
+    <div className="relative flex h-full w-full items-center justify-center pb-4">
       <video
         ref={videoRef}
         src={videoSrc}
         muted
         playsInline
-        // Зацикливаем только во время разговора; intro и idle играют 1 раз
         loop={phase === "speaking"}
         onEnded={() => {
-          if (phase === "intro" || phase === "idle") {
+          if (phase === "intro") {
+            setPhase(isSpeaking ? "speaking" : "idle");
+          } else if (phase === "idle") {
             setPhase(isSpeaking ? "speaking" : "standing");
           }
         }}
         onError={() => {
-          if (phase === "intro") setPhase("standing");
+          if (phase === "intro") setPhase("idle");
         }}
         className="hidden"
       />
 
       <canvas
         ref={canvasRef}
-        className="h-full w-full object-contain drop-shadow-[0_10px_25px_rgba(59,130,246,0.15)]"
+        className="h-[88vh] w-auto max-w-full object-contain drop-shadow-[0_10px_30px_rgba(59,130,246,0.18)]"
       />
     </div>
   );
