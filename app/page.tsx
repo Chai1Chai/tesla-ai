@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import TeslaAvatar from "./components/TeslaAvatar";
 
 type SpeechRecognitionConstructor = new () => SpeechRecognition;
 
@@ -51,6 +52,7 @@ export default function Home() {
   );
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
 
   async function sendMessage(text?: string) {
     const userMessage = (text ?? message).trim();
@@ -121,6 +123,11 @@ export default function Home() {
     } else if (russianVoice) {
       speech.voice = russianVoice;
     }
+
+    // Привязываем анимацию разговора к началу и концу речи
+    speech.onstart = () => setIsSpeaking(true);
+    speech.onend = () => setIsSpeaking(false);
+    speech.onerror = () => setIsSpeaking(false);
 
     window.speechSynthesis.speak(speech);
   }
@@ -208,16 +215,10 @@ export default function Home() {
     <main className="min-h-screen bg-slate-950 text-white">
       <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-6 py-10">
 
-        {/* Header */}
-
         {/* Scientist */}
         <section className="flex flex-1 flex-col items-center justify-center">
-          <div className="mb-8 h-72 w-72 overflow-hidden rounded-full border-4 border-slate-700 bg-slate-800">
-            <img
-              src="/tesla.png"
-              alt="Никола Тесла"
-              className="h-full w-full object-cover"
-            />
+          <div className="mb-4">
+            <TeslaAvatar isSpeaking={isSpeaking} />
           </div>
 
           <h2 className="text-2xl font-semibold">
@@ -246,7 +247,7 @@ export default function Home() {
             disabled={loading || !answer}
             className="mb-4 w-full rounded-xl border border-slate-700 py-3 text-slate-300 transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            🔊 Послушать Теслу
+            {isSpeaking ? "🗣️ Тесла говорит..." : "🔊 Послушать Теслу"}
           </button>
 
           <div className="flex gap-3">

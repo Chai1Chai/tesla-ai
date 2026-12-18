@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "edge-tts-universal": "^1.4.0",
     "gigachat": "^0.0.20",
     "next": "16.3.6",
     "react": "19.2.8",
